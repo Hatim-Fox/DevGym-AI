@@ -9,8 +9,12 @@ pip install -r requirements.txt
 pip install pyinstaller
 
 echo.
-echo [2] Building DevGym-AI.exe...
-pyinstaller --noconfirm --onefile --name DevGym-AI main.py
+echo [2] Incrementing version...
+python scripts\bump_version.py
+
+echo.
+echo [3] Building DevGym-AI.exe...
+pyinstaller --noconfirm --onefile --icon="assets\icon.ico" --name DevGym-AI main.py
 
 echo.
 echo =======================================================

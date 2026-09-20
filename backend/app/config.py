@@ -9,7 +9,7 @@ else:
 
 class Settings(BaseModel):
     app_name: str = "DevGym AI"
-    app_version: str = "2.0.0"
+    app_version: str = "1.5.3"
     # Port for DevGym AI
     port: int = 8080
     host: str = "127.0.0.1"

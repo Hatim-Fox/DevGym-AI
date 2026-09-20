@@ -77,6 +77,7 @@ def cls():
     os.system('cls' if os.name == 'nt' else 'clear')
 
 # ── Backend imports ─────────────────────────────────────────────
+from backend.app.config import settings
 from backend.app.workspace_manager import workspace_manager
 from backend.app.exam.subjects_catalog import SubjectStore, SubjectSchema
 from backend.app.exam.subject_generator import subject_generator, EXT_MAP
@@ -143,7 +144,7 @@ class DevGymCLI:
   ██║  ██║██╔══╝  ╚██╗ ██╔╝██║   ██║  ╚██╔╝  ██║╚██╔╝██║    ██╔══██║██║
   ██████╔╝███████╗ ╚████╔╝ ╚██████╔╝   ██║   ██║ ╚═╝ ██║    ██║  ██║██║
   ╚═════╝ ╚══════╝  ╚═══╝   ╚═════╝    ╚═╝   ╚═╝     ╚═╝    ╚═╝  ╚═╝╚═╝{RST}
-{BW}             TERMINAL DOJO — AI-POWERED DEVGYM{RST}
+{BW}             TERMINAL DOJO — AI-POWERED DEVGYM v{settings.app_version}{RST}
 {GRAY}       Code in VS Code / Vim • Read subject.txt • Grade via AI{RST}
 """)
 
