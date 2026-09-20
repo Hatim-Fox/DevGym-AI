@@ -3,7 +3,7 @@
 DEVGYM AI — Adaptive Terminal Dojo
 2-mode trainer:
   [1] Start Training  — AI-adaptive infinite loop, level 0–99
-  [2] Start Exam      — Timed 1337-style exam session
+  [2] Start Exam      — Timed strict exam session
 Commands inside session: gradme · status · skip · finish · read · open
 """
 
@@ -77,14 +77,14 @@ def cls():
     os.system('cls' if os.name == 'nt' else 'clear')
 
 # ── Backend imports ─────────────────────────────────────────────
-from backend.app.config import settings
-from backend.app.workspace_manager import workspace_manager
-from backend.app.exam.subjects_catalog import SubjectStore, SubjectSchema
-from backend.app.exam.subject_generator import subject_generator, EXT_MAP
-from backend.app.exam.moulinette import moulinette
-from backend.app.ai_client import ai_client
-from backend.app.database import init_db
-from backend.app.learning.student_profile import (
+from app.config import settings
+from app.workspace_manager import workspace_manager
+from app.exam.subjects_catalog import SubjectStore, SubjectSchema
+from app.exam.subject_generator import subject_generator, EXT_MAP
+from app.exam.moulinette import moulinette
+from app.ai_client import ai_client
+from app.database import init_db
+from app.learning.student_profile import (
     ProfileManager, StudentProfile, get_level_title
 )
 
@@ -157,7 +157,7 @@ class DevGymCLI:
         print(f"{BY}╚══════════════════════════════════════════════════════════════════════╝{RST}\n")
 
         langs = [
-            ("c",          "C",             "Systems Programming, Pointers, Memory (1337 / 42)"),
+            ("c",          "C",             "Systems Programming, Pointers, Memory"),
             ("cpp",        "C++",           "Modern C++17/20, Smart Pointers, STL, RAII"),
             ("python",     "Python",        "Algorithms, Problem Solving, Clean Code"),
             ("javascript", "JavaScript",    "Async, Closures, Event Loop, Modern ES6+"),
@@ -230,7 +230,7 @@ class DevGymCLI:
             print(f"{GRAY}──────────────────────────────────────────────────────────────────────{RST}\n")
 
             print(f"  {BC}[1]{RST} {BW}🏋️  Start Training{RST}   {GRAY}(Adaptive AI loop — level up!){RST}")
-            print(f"  {BC}[2]{RST} {BW}⏱️  Start Exam{RST}       {GRAY}(Timed 1337-style test){RST}")
+            print(f"  {BC}[2]{RST} {BW}⏱️  Start Exam{RST}       {GRAY}(Timed strict test){RST}")
             print(f"  {BC}[3]{RST} {BW}🌐  Change Language{RST}")
             print(f"  {BR}[0]{RST} {BW}❌  Exit{RST}\n")
 
@@ -434,7 +434,7 @@ class DevGymCLI:
                     self.current_exercise = None
                     return True
 
-            elif cmd == "finish":
+            elif cmd in ("finish", "quit"):
                 confirm = input(f"{YELLOW}End training session? [y/N]: {RST}").strip().lower()
                 if confirm in ("y", "yes"):
                     return False
@@ -671,7 +671,7 @@ class DevGymCLI:
                 elif line.startswith("Allowed Functions"):
                     print(f"{BW}Allowed Functions :{RST} {BC}{line[20:]}{RST}")
                 elif line == "EXAM NOTICE":
-                    print(f"\n{BG_RED} ▶ EXAM NOTICE (STRICT 1337 RULES) {RST}")
+                    print(f"\n{BG_RED} ▶ EXAM NOTICE (STRICT RULES) {RST}")
                     in_examples = False
                 elif line == "HINTS (TRAINING DOJO GUIDED ASSISTANCE)":
                     print(f"\n{BG_CYAN} ▶ HINTS (TRAINING DOJO GUIDED ASSISTANCE) {RST}")
@@ -722,7 +722,7 @@ class DevGymCLI:
             target = workspace_manager.get_training_dir(self.lang)
 
         res = workspace_manager.open_editor(target)
-        print(f"{BG_}✔ {res.get('message', 'Opened folder')}{RST}")
+        print(f"  {BG_}✔ {res.get('message', 'Opened folder')}{RST}")
 
     def _print_session_summary(self, count: int, elapsed_secs: int):
         """Print training session summary on finish."""
@@ -897,7 +897,7 @@ class DevGymCLI:
                         # FAIL — stay on same exercise, retry allowed
                         print(f"\n{BG_RED} ✗ Exercise {ex_num} FAILED (attempt {ex_attempts}) {RST}")
                         print(f"  {YELLOW}Fix your code and try again. Timer is still running!{RST}")
-                        print(f"  {GRAY}Commands: gradme, skip (give up), quit (abandon exam){RST}\n")
+                        print(f"  {GRAY}Commands: gradme, skip (give up), finish (abandon exam){RST}\n")
                         # Do NOT break — student retries
                 elif cmd == "status":
                     self._do_status()
@@ -914,18 +914,24 @@ class DevGymCLI:
                         print(f"{YELLOW}⏭️  Exercise {ex_num} skipped.{RST}")
                         break
                 elif cmd == "hint":
-                    print(f"\n{BG_RED} ⛔ [1337 EXAM RULE] Hints are strictly forbidden during Exams! {RST}")
+                    print(f"\n{BG_RED} ⛔ [EXAM RULE] Hints are strictly forbidden during Exams! {RST}")
                     print(f"  {YELLOW}In official exams, solutions must be deduced directly from the problem specification and examples.{RST}")
                     print(f"  {GRAY}Moulinette evaluates your code blindly. Solve the challenge independently.{RST}\n")
-                elif cmd == "quit":
-                    confirm = input(f"{BR}Abandon entire exam? All XP will be lost. [y/N]: {RST}").strip().lower()
-                    if confirm in ("y", "yes"):
-                        exam_abandoned = True
-                        break
+                elif cmd in ("finish", "quit"):
+                    if exam_xp >= self.EXAM_VALIDATION_THRESHOLD:
+                        confirm = input(f"{YELLOW}You have already validated this exam. Finish early and keep your {exam_xp} XP? [y/N]: {RST}").strip().lower()
+                        if confirm in ("y", "yes"):
+                            exam_abandoned = False
+                            break
+                    else:
+                        confirm = input(f"{BR}Abandon entire exam? All XP will be lost. [y/N]: {RST}").strip().lower()
+                        if confirm in ("y", "yes"):
+                            exam_abandoned = True
+                            break
                 else:
-                    print(f"{GRAY}Commands: gradme, status, read, open, skip, quit{RST}")
+                    print(f"{GRAY}Commands: gradme, status, read, open, skip, finish{RST}")
 
-            if exam_abandoned:
+            if exam_abandoned or (cmd in ("finish", "quit") and exam_xp >= self.EXAM_VALIDATION_THRESHOLD):
                 break
 
             # Record exercise result

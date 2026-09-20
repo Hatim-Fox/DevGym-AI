@@ -30,7 +30,7 @@ It seamlessly connects with your local **[AI-API (Gemini Bridge)](../AI-API)** o
 - **Code Walkthrough**: Attach any code snippet to defend your algorithms and memory models under senior peer scrutiny.
 
 ### 4. 🧠 Mastery Radar & Smart Workout System
-- **Engineering Blind Spot Telemetry**: Logs recurring vulnerabilities and mistakes (e.g. *Missing NULL guards*, *Off-by-one errors*, *Heap memory leaks*) into a local SQLite database (`backend/data/trainer.db`).
+- **Engineering Blind Spot Telemetry**: Logs recurring vulnerabilities and mistakes (e.g. *Missing NULL guards*, *Off-by-one errors*, *Heap memory leaks*) into a local SQLite database (`data/trainer.db`).
 - **Caliber Rating**: Tracks your development trajectory toward Principal Engineer level.
 - **Targeted Engineering Drills**: Synthesizes custom micro-challenges specifically tailored to eliminate your personal weak points.
 

@@ -5,7 +5,7 @@ from ..models import WeaknessProfile
 class LearningTracker:
     """
     Analyzes historical student performance, tracks recurring pitfalls,
-    and calculates 1337 readiness.
+    and calculates readiness.
     """
 
     def get_profile(self) -> WeaknessProfile:

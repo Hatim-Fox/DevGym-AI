@@ -197,7 +197,7 @@ Carefully review and grade the student's solution for the following challenge:
 ---
 
 ### GRADING INSTRUCTIONS:
-1. CHECK ALLOWED FUNCTIONS: If Allowed Functions is not "All", verify that the student did NOT call any forbidden external functions or libraries. If any forbidden function is used, report it as a failure (1337 / 42 school rule).
+1. CHECK ALLOWED FUNCTIONS: If Allowed Functions is not "All", verify that the student did NOT call any forbidden external functions or libraries. If any forbidden function is used, report it as a failure (strict exam rule).
 2. Thoroughly trace the student's code against EVERY test scenario.
 3. Determine whether each test scenario PASSED or FAILED.
    - For PASSED: provide a brief observation.

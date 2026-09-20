@@ -104,7 +104,7 @@ class SubjectSchema(BaseModel):
     description: str                   # Full human-readable subject / assignment text
     required_files: List[str] = Field(default_factory=list) # Exact file names the student MUST create
     allowed_functions: List[str] = Field(default_factory=lambda: ["All"]) # Allowed functions: e.g. ["write", "malloc", "free"], ["None"], or ["All"]
-    examples: List[str] = Field(default_factory=list)       # 1337 Exam-style execution examples
+    examples: List[str] = Field(default_factory=list)       # Exam-style execution examples
     requirements: List[str] = Field(default_factory=list)   # Bullet-point requirements
     constraints: List[str] = Field(default_factory=list)     # Limitations (allowed functions, etc.)
     starter_code: str = ""             # Skeleton code the student starts with
@@ -400,7 +400,7 @@ class SubjectStore:
 
         if subject.examples:
             lines.extend([
-                "## 💡 Examples (1337 Exam Style)",
+                "## 💡 Examples",
                 "",
                 "```",
             ])
@@ -435,7 +435,7 @@ class SubjectStore:
         if is_exam:
             lines.extend([
                 "## ⚠️ Exam Mode Instructions",
-                "> **OFFICIAL 1337 EXAM CHALLENGE**: No hints or method clues are provided.",
+                "> **OFFICIAL EXAM CHALLENGE**: No hints or method clues are provided.",
                 "> Test scenarios are confidential and evaluated blindly by Moulinette upon submission.",
                 "> Analyze the specification and execution examples to develop your solution independently.",
                 "",
@@ -538,7 +538,7 @@ class SubjectStore:
             lines.extend([
                 "EXAM NOTICE",
                 sub_sep,
-                "  [!] OFFICIAL 1337 EXAM MODE: Zero hints provided.",
+                "  [!] OFFICIAL EXAM MODE: Zero hints provided.",
                 "  [!] Test cases are confidential and evaluated blindly by Moulinette.",
                 "  [!] Solve the assignment directly from the specification and examples.",
                 ""

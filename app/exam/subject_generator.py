@@ -673,31 +673,66 @@ class SubjectGenerator:
             sample_allowed = '["All"]'
             strict_level_rule = f"Pedagogical boundary: Strictly calibrate the challenge complexity to {tier_title}."
 
-        if norm_lang in ("c", "cpp"):
-            cmd_example = "$> ./a.out"
-        elif norm_lang == "python":
-            cmd_example = "$> python solution.py"
-        elif norm_lang == "typescript":
-            cmd_example = "$> ts-node solution.ts"
-        elif norm_lang in ("php", "laravel"):
-            cmd_example = "$> php solution.php"
-        elif norm_lang == "mysql":
-            cmd_example = "$> mysql -e 'source solution.sql'"
-        elif norm_lang == "react":
-            cmd_example = "$> npm test"
-        elif norm_lang in ("javascript", "jquery"):
-            cmd_example = "$> node solution.js"
+        if student_level <= 15:
+            strict_level_rule += (
+                "\n\nFUNCTION-ONLY EXERCISES (MANDATORY FOR LEVEL 00-15 — ALL LANGUAGES):\n"
+                "- The student must write a STANDALONE FUNCTION, NOT a complete program.\n"
+                "- STRICTLY FORBIDDEN at this level: command-line argument parsing (argc/argv, sys.argv, process.argv, etc.), CLI input handling, program entry-point logic.\n"
+                "- The exercise MUST specify the exact function signature/prototype the student needs to implement.\n"
+                "- Examples should show the function being called with inputs and its expected output/return value.\n"
+                "- The student writes ONLY the function body — any test harness, main(), or runner is provided separately.\n"
+                "- Example format: 'Create a function that takes X as input and returns/prints Y.'"
+            )
+            examples_rule = """9. EXAMPLES (FUNCTION CALLS ONLY):
+   - Under "examples", provide 2-3 snippets showing ONLY the function being called and its output.
+   - DO NOT USE "./a.out", "python solution.py", "$>", or any terminal/command-line wrappers.
+   - Example 1: "ft_is_negative(-12)\\nN"
+   - Example 2: "ft_putchar('q')\\nq\""""
+            json_examples_sample = """[
+    "ft_is_negative(-12)\\nN",
+    "ft_putchar('q')\\nq"
+  ]"""
         else:
-            cmd_example = "$> ./a.out"
+            if norm_lang in ("c", "cpp"):
+                cmd_example = "$> ./a.out"
+            elif norm_lang == "python":
+                cmd_example = "$> python solution.py"
+            elif norm_lang == "typescript":
+                cmd_example = "$> ts-node solution.ts"
+            elif norm_lang in ("php", "laravel"):
+                cmd_example = "$> php solution.php"
+            elif norm_lang == "mysql":
+                cmd_example = "$> mysql -e 'source solution.sql'"
+            elif norm_lang == "react":
+                cmd_example = "$> npm test"
+            elif norm_lang in ("javascript", "jquery"):
+                cmd_example = "$> node solution.js"
+            else:
+                cmd_example = "$> ./a.out"
+            examples_rule = f"""9. EXAMPLES (Exam Style — STRICT RULES):
+   - Under "examples", provide 2-3 realistic execution snippets showing terminal usage.
+   - Every command line MUST start with "{cmd_example}".
+   - The entire command line and its arguments MUST be on a SINGLE line:
+     e.g., "{cmd_example} \\"hello, world!\\""
+   - NEVER insert newlines inside arguments or split words across lines!
+   - NEVER use special unicode characters like ¨ or zero-width spaces.
+   - The output of the program must appear on the next line.
+   - The last line of the example must be "$>".
+   - Example 1: "{cmd_example} \\"hello, world!\\"\\nhello world\\n$>"
+   - Example 2: "{cmd_example}\\n$>" """
+            json_examples_sample = f"""[
+    "{cmd_example} \\"first example\\"\\nexpected output here\\n$>",
+    "{cmd_example}\\n$>"
+  ]"""
 
         is_exam = mode.lower() == "exam"
         if is_exam:
             mode_instruction = (
-                "OFFICIAL 1337 / 42 EXAM CHALLENGE — Strict, uncompromising evaluation under exam conditions. "
+                "OFFICIAL EXAM CHALLENGE — Strict, uncompromising evaluation under exam conditions. "
                 "ZERO HINTS! The student must decipher and solve the challenge purely from the specification, constraints, and execution examples."
             )
             mode_rules = (
-                "**1337 EXAM AUTHENTICITY & ZERO-HINTS POLICY (MANDATORY):**\n"
+                "**EXAM AUTHENTICITY & ZERO-HINTS POLICY (MANDATORY):**\n"
                 "- ZERO HINTS: Under \"hints\", return an EMPTY JSON array: [].\n"
                 "- ZERO METHOD SPOILERS: In \"description\", \"requirements\", and \"constraints\", DO NOT suggest or mention which algorithm, loop types, pointer tricks, or data structures to use (e.g. NEVER write 'Hint: use two pointers' or 'You can solve this with a while loop'). Describe purely WHAT the program must accomplish, its expected inputs/outputs, and operational constraints.\n"
                 "- The student must diagnose and solve the problem purely from looking at the problem specification and example terminal outputs.\n"
@@ -765,20 +800,10 @@ Generate a COMPLETE coding challenge for a developer training gym.
 5. expected_behavior must describe EXACTLY what the correct solution does (this is used to grade).
 6. Make the slug filesystem-safe (lowercase, underscores, no spaces).
 7. Time limit: Set realistic time limit for this level: {time_limit_val} minutes.
-8. ALLOWED FUNCTIONS (1337 Exam Rule):
+8. ALLOWED FUNCTIONS (Exam Rule):
    - Under "allowed_functions", specify ONLY the permitted standard library functions for Level {student_level:02d}: {tier_allowed}.
    - If Level <= 15 in C: allowed_functions must ONLY be ["write"]. NEVER include malloc or free!
-9. EXAMPLES (1337 Exam Style — STRICT RULES):
-   - Under "examples", provide 2-3 realistic execution snippets showing terminal usage.
-   - Every command line MUST start with "{cmd_example}".
-   - The entire command line and its arguments MUST be on a SINGLE line:
-     e.g., "{cmd_example} \\"hello, world!\\""
-   - NEVER insert newlines inside arguments or split words across lines!
-   - NEVER use special unicode characters like ¨ or zero-width spaces.
-   - The output of the program must appear on the next line.
-   - The last line of the example must be "$>".
-   - Example 1: "{cmd_example} \\"hello, world!\\"\\nhello world\\n$>"
-   - Example 2: "{cmd_example}\\n$>"
+{examples_rule}
 10. CODE ESCAPE CHARACTERS IN REQUIREMENTS & DESCRIPTION:
    - If you write code escape sequences like \\n, \\t, or \\0 in requirements or description, write them as "\\\\n" or "\\\\t" so JSON does not turn them into real line breaks!
    - Each requirement in "requirements" MUST be a single clean sentence on one line.
@@ -795,10 +820,7 @@ Generate a COMPLETE coding challenge for a developer training gym.
   "time_limit_minutes": {time_limit_val},
   "required_files": {req_files_sample},
   "allowed_functions": {sample_allowed},
-  "examples": [
-    "{cmd_example} \\"first example\\"\\nexpected output here\\n$>",
-    "{cmd_example}\\n$>"
-  ],
+  "examples": {json_examples_sample},
   "description": "Full assignment text explaining what the student must build at Level {student_level:02d}. Include expected function signatures or program behavior.",
   "requirements": [
     "Requirement 1: ...",
@@ -971,14 +993,25 @@ Return ONLY the JSON, nothing else. No markdown fences, no explanations."""
         elif student_level <= 15 and time_limit > 45:
             time_limit = 25
 
-        # Build and sanitize examples (1337 Exam Style)
+        raw_desc = json_data.get("description", "")
+        reqs = json_data.get("requirements", [])
+        combined_text = (raw_desc + " " + " ".join(reqs)).lower()
+        is_function_only = (
+            student_level <= 15 or
+            "create a function" in combined_text or
+            "write a function" in combined_text or
+            "exact signature" in combined_text or
+            "function named" in combined_text
+        )
+
+        # Build and sanitize examples (Exam Style)
         examples = self._sanitize_examples(
             raw_examples=json_data.get("examples", []),
             test_scenarios=test_scenarios,
-            language=norm_lang
+            language=norm_lang,
+            is_function_only=is_function_only
         )
 
-        raw_desc = json_data.get("description", "")
         desc = clean_escape_sequences_in_text(raw_desc)
 
         is_exam = mode.lower() == "exam"
@@ -1038,11 +1071,12 @@ Return ONLY the JSON, nothing else. No markdown fences, no explanations."""
         self,
         raw_examples: Any,
         test_scenarios: List[TestScenario],
-        language: str
+        language: str,
+        is_function_only: bool
     ) -> List[str]:
         """
-        Sanitizes AI-generated examples or synthesizes authentic 1337 Exam examples from test scenarios.
-        Guarantees zero corruptions, no stray characters (like ¨), and strict 1337 shell syntax.
+        Sanitizes AI-generated examples or synthesizes authentic Exam examples from test scenarios.
+        Guarantees zero corruptions, no stray characters (like ¨), and strict shell syntax.
         """
         norm_lang = workspace_manager.normalize_language(language)
         if norm_lang in ("c", "cpp"):
@@ -1077,46 +1111,50 @@ Return ONLY the JSON, nothing else. No markdown fences, no explanations."""
                 clean = clean.replace('\r\n', '\n').replace('\r', '\n')
                 lines = [line.strip() for line in clean.split('\n') if line.strip()]
 
-                # Check if example is fragmented (e.g. broken characters on separate lines)
+                # Check if example is fragmented
                 is_fragmented = False
                 for line in lines:
-                    # An isolated non-prompt line of length 1 or 2 (and not numeric) indicates bad line splitting
-                    if line not in ('>', '$>', '$') and len(line) <= 2 and not line.isdigit():
+                    if not is_function_only and line not in ('>', '$>', '$') and len(line) <= 2 and not line.isdigit():
                         is_fragmented = True
                         break
 
                 if is_fragmented or len(lines) < 2:
                     continue
 
-                # Standardize 1337 terminal syntax
-                reconstructed = []
-                for i, line in enumerate(lines):
-                    if i == 0:
-                        if line.startswith("$>"):
-                            reconstructed.append(line)
-                        elif line.startswith(">"):
-                            reconstructed.append(f"$> {line.lstrip('>').strip()}")
-                        elif line.startswith("./a.out") or "solution." in line:
-                            reconstructed.append(f"$> {line}")
+                if is_function_only:
+                    # Keep it exactly as AI gave it, just ensure no stray '$>' wrappers
+                    clean_str = "\n".join(lines).replace("$>", "").strip()
+                    if clean_str and clean_str not in sanitized:
+                        sanitized.append(clean_str)
+                else:
+                    # Standardize terminal syntax
+                    reconstructed = []
+                    for i, line in enumerate(lines):
+                        if i == 0:
+                            if line.startswith("$>"):
+                                reconstructed.append(line)
+                            elif line.startswith(">"):
+                                reconstructed.append(f"$> {line.lstrip('>').strip()}")
+                            elif line.startswith("./a.out") or "solution." in line:
+                                reconstructed.append(f"$> {line}")
+                            else:
+                                reconstructed.append(f"{cmd_prefix} {line}")
+                        elif i == len(lines) - 1 and line in (">", "$>", "$"):
+                            reconstructed.append("$>")
                         else:
-                            reconstructed.append(f"{cmd_prefix} {line}")
-                    elif i == len(lines) - 1 and line in (">", "$>", "$"):
+                            reconstructed.append(line)
+
+                    if not reconstructed[-1].endswith("$>"):
                         reconstructed.append("$>")
-                    else:
-                        reconstructed.append(line)
 
-                if not reconstructed[-1].endswith("$>"):
-                    reconstructed.append("$>")
+                    clean_str = "\n".join(reconstructed)
+                    if clean_str not in sanitized:
+                        sanitized.append(clean_str)
 
-                clean_str = "\n".join(reconstructed)
-                if clean_str not in sanitized:
-                    sanitized.append(clean_str)
-
-        # If sanitized has fewer than 2 examples or was corrupted, synthesize from test scenarios
+        # Synthesis fallback if examples are missing/corrupted
         if len(sanitized) < 2 and test_scenarios:
             for ts in test_scenarios:
                 inp = ts.input_description or ""
-                # Extract quoted value if present
                 m_inp = re.search(r'[\'"]([^\'"]*)[\'"]', inp)
                 input_val = m_inp.group(1) if m_inp else inp.strip()
 
@@ -1128,20 +1166,21 @@ Return ONLY the JSON, nothing else. No markdown fences, no explanations."""
                     m_out2 = re.search(r'[\'"]([^\'"]*)[\'"]', out)
                     output_val = m_out2.group(1) if m_out2 else out.strip()
 
-                # Clean up descriptions
                 if any(kw in output_val.lower() for kw in ("safely", "crashes", "null pointer", "undefined")):
                     continue
                 if output_val.lower() == "null" or output_val in ("''", '""'):
                     output_val = ""
 
-                # Format clean 1337 exam block
-                if input_val and input_val != "NULL" and input_val != "''":
-                    arg_str = f'"{input_val}"'
-                    ex_block = f'{cmd_prefix} {arg_str}\n{output_val}\n$>' if output_val else f'{cmd_prefix} {arg_str}\n$>'
+                if is_function_only:
+                    arg_str = input_val if input_val and input_val != "NULL" else ""
+                    ex_block = f'Function_Call({arg_str})\n{output_val}' if output_val else f'Function_Call({arg_str})'
                 else:
-                    ex_block = f'{cmd_prefix}\n$>'
+                    if input_val and input_val != "NULL" and input_val != "''":
+                        arg_str = f'"{input_val}"'
+                        ex_block = f'{cmd_prefix} {arg_str}\n{output_val}\n$>' if output_val else f'{cmd_prefix} {arg_str}\n$>'
+                    else:
+                        ex_block = f'{cmd_prefix}\n$>'
 
-                # Ensure valid lines
                 clean_lines = [l for l in ex_block.split("\n") if l.strip()]
                 clean_ex = "\n".join(clean_lines)
                 if clean_ex not in sanitized:
@@ -1150,7 +1189,11 @@ Return ONLY the JSON, nothing else. No markdown fences, no explanations."""
                 if len(sanitized) >= 3:
                     break
 
-        return sanitized if sanitized else [f"{cmd_prefix}\n$>"]
+        # Final default fallback if empty
+        if not sanitized:
+            sanitized = ["Function_Call(args)\noutput"] if is_function_only else [f"{cmd_prefix}\n$>"]
+
+        return sanitized
 
 
 subject_generator = SubjectGenerator()
