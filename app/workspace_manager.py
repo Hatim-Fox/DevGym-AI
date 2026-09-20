@@ -16,7 +16,7 @@ class WorkspaceManager:
         if getattr(sys, 'frozen', False):
             base_dir = os.path.dirname(sys.executable)
         else:
-            base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+            base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
             
         self.workspace_dir = os.path.join(base_dir, "workspace")
         self.challenges_dir = self.workspace_dir
@@ -158,20 +158,25 @@ class WorkspaceManager:
         self.ensure_language_workspace(lang)
         exercise_folder = os.path.join(self.get_exam_dir(lang), exercise_slug)
         os.makedirs(exercise_folder, exist_ok=True)
+        
+        subject_folder = os.path.join(exercise_folder, "subject")
+        rendu_folder = os.path.join(exercise_folder, "rendu")
+        os.makedirs(subject_folder, exist_ok=True)
+        os.makedirs(rendu_folder, exist_ok=True)
 
         # Write SUBJECT.md
-        subject_file = os.path.join(exercise_folder, "SUBJECT.md")
+        subject_file = os.path.join(subject_folder, "SUBJECT.md")
         with open(subject_file, "w", encoding="utf-8") as f:
             f.write(subject_md)
 
         # Write subject.json
-        json_file = os.path.join(exercise_folder, "subject.json")
+        json_file = os.path.join(subject_folder, "subject.json")
         import json
         with open(json_file, "w", encoding="utf-8") as f:
             json.dump(subject_json_data, f, indent=2, ensure_ascii=False)
 
         # Write subject.txt
-        txt_file = os.path.join(exercise_folder, "subject.txt")
+        txt_file = os.path.join(subject_folder, "subject.txt")
         try:
             from .exam.subjects_catalog import SubjectSchema, SubjectStore
             sub_obj = SubjectSchema(**subject_json_data)
@@ -207,8 +212,10 @@ class WorkspaceManager:
         files_status = []
         all_present = True
 
+        rendu_folder = os.path.join(exercise_folder, "rendu")
+        
         for fname in required_files:
-            target = os.path.join(exercise_folder, fname)
+            target = os.path.join(rendu_folder, fname)
             exists = os.path.exists(target)
             size = os.path.getsize(target) if exists else 0
             content = ""
@@ -251,8 +258,9 @@ class WorkspaceManager:
         """
         exercise_folder = self.get_exercise_dir(lang, exercise_slug)
         result = {}
+        rendu_folder = os.path.join(exercise_folder, "rendu")
         for fname in required_files:
-            target = os.path.join(exercise_folder, fname)
+            target = os.path.join(rendu_folder, fname)
             if os.path.exists(target):
                 with open(target, "r", encoding="utf-8", errors="replace") as f:
                     result[fname] = f.read()

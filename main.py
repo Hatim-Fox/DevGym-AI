@@ -198,6 +198,10 @@ class DevGymCLI:
     def _auto_load_exercise(self):
         """If there's an in-progress exercise in the profile, reload it."""
         if self.profile and self.profile.current_exercise:
+            # Reset started_at to now so the timer doesn't include offline time
+            self.profile.current_exercise.started_at = datetime.utcnow().isoformat()
+            profile_mgr.save_profile(self.profile)
+            
             slug = self.profile.current_exercise.slug
             subj = self.store.load(slug, language=self.lang,
                                    workspace_dir=workspace_manager.workspace_dir)
@@ -299,7 +303,7 @@ class DevGymCLI:
                     exercises_this_session += 1
                 except Exception as e:
                     print(f"\n{BR}❌ Generation failed: {e}{RST}")
-                    print(f"{YELLOW}Make sure AI-API is running at http://127.0.0.1:5050{RST}")
+                    print(f"{YELLOW}Please check your internet connection or verify that your API is running and accessible.{RST}")
                     input(f"\n{GRAY}Press Enter...{RST}")
                     continue
 
@@ -383,17 +387,23 @@ class DevGymCLI:
         folder_path = workspace_manager.get_exercise_dir(self.lang, ex.slug)
         rel_folder = os.path.relpath(folder_path, workspace_manager.workspace_dir).replace("\\", "/") + "/"
 
+        is_exam = self.profile and self.profile.current_exercise and self.profile.current_exercise.mode.upper() == "EXAM"
+        
         print(f"\n{BC}══════════════════════════════════════════════════════════════════════{RST}")
         print(f"  {BW}📝 {ex.title}{RST}")
         print(f"{BC}══════════════════════════════════════════════════════════════════════{RST}")
         print(f"  {BW}Difficulty      :{RST} {MAG}{ex.difficulty}{RST}")
-        print(f"  {BW}Time Limit      :{RST} {YELLOW}{ex.time_limit_minutes} min{RST}")
+        
+        if is_exam:
+            print(f"  {BW}Time Limit      :{RST} {YELLOW}{ex.time_limit_minutes} min (STRICT){RST}")
+        else:
+            print(f"  {BW}Est. Time       :{RST} {YELLOW}{ex.time_limit_minutes} min {GRAY}(No strict limit in Training){RST}")
         print(f"  {BW}Files to turn in:{RST} {BY}{req}{RST}")
         print(f"  {BW}Allowed Funcs   :{RST} {BC}{af}{RST}")
         print(f"  {BW}Folder          :{RST} {CYAN}workspace/{rel_folder}{RST}")
-        print(f"  {BW}Subject File    :{RST} {CYAN}workspace/{rel_folder}subject.txt{RST}")
+        print(f"  {BW}Subject File    :{RST} {CYAN}workspace/{rel_folder}subject/subject.txt{RST}")
         print(f"{GRAY}──────────────────────────────────────────────────────────────────────{RST}")
-        print(f"  {GRAY}Open the folder, read subject.txt, write your code, then type {BC}gradme{RST}")
+        print(f"  {GRAY}Open the folder, read subject/subject.txt, write your code in rendu/, then type {BC}gradme{RST}")
         print()
 
     async def _training_command_loop(self) -> bool:
@@ -442,7 +452,7 @@ class DevGymCLI:
             elif cmd == "read":
                 self._do_read_subject()
 
-            elif cmd == "open":
+            elif cmd in ("open", "code"):
                 self._do_open_folder()
 
             elif cmd == "hint":
@@ -583,10 +593,14 @@ class DevGymCLI:
                     mins = int(elapsed.total_seconds() / 60)
                     limit = ex.time_limit_minutes
                     remaining = max(0, limit - mins)
-                    if remaining > 0:
-                        print(f"  {BW}Time      :{RST} {GREEN}{mins} min elapsed{RST} / {YELLOW}{remaining} min remaining{RST}")
+                    is_exam = pe.mode.upper() == "EXAM"
+                    if is_exam:
+                        if remaining > 0:
+                            print(f"  {BW}Time      :{RST} {GREEN}{mins} min elapsed{RST} / {YELLOW}{remaining} min remaining{RST}")
+                        else:
+                            print(f"  {BW}Time      :{RST} {RED}{mins} min elapsed (over time limit!){RST}")
                     else:
-                        print(f"  {BW}Time      :{RST} {RED}{mins} min elapsed (over time limit!){RST}")
+                        print(f"  {BW}Time      :{RST} {GREEN}{mins} min elapsed{RST} {GRAY}(Take your time, this is Training){RST}")
                 except Exception:
                     pass
 
@@ -644,7 +658,7 @@ class DevGymCLI:
             return
 
         folder = workspace_manager.get_exercise_dir(self.lang, self.current_exercise.slug)
-        txt_path = os.path.join(folder, "subject.txt")
+        txt_path = os.path.join(folder, "subject", "subject.txt")
 
         cls()
         print(f"{BC}══════════════════════════════════════════════════════════════════════{RST}")
@@ -722,7 +736,7 @@ class DevGymCLI:
             target = workspace_manager.get_training_dir(self.lang)
 
         res = workspace_manager.open_editor(target)
-        print(f"  {BG_}✔ {res.get('message', 'Opened folder')}{RST}")
+        print(f"{BG_}✔ {res.get('message', 'Opened folder')}{RST}")
 
     def _print_session_summary(self, count: int, elapsed_secs: int):
         """Print training session summary on finish."""
@@ -903,7 +917,7 @@ class DevGymCLI:
                     self._do_status()
                 elif cmd == "read":
                     self._do_read_subject()
-                elif cmd == "open":
+                elif cmd in ("open", "code"):
                     self._do_open_folder()
                 elif cmd == "skip":
                     confirm = input(f"{YELLOW}Skip exercise {ex_num}? Counts as failure. [y/N]: {RST}").strip().lower()

@@ -273,19 +273,24 @@ class SubjectStore:
         else:
             folder = os.path.join(self.challenges_dir, subject.slug)
         os.makedirs(folder, exist_ok=True)
+        
+        subject_folder = os.path.join(folder, "subject")
+        rendu_folder = os.path.join(folder, "rendu")
+        os.makedirs(subject_folder, exist_ok=True)
+        os.makedirs(rendu_folder, exist_ok=True)
 
         # Save machine-readable JSON (used by AI for grading later)
-        json_path = os.path.join(folder, "subject.json")
+        json_path = os.path.join(subject_folder, "subject.json")
         with open(json_path, "w", encoding="utf-8") as f:
             json.dump(subject.model_dump(), f, indent=2, ensure_ascii=False)
 
         # Save human-readable SUBJECT.md
-        md_path = os.path.join(folder, "SUBJECT.md")
+        md_path = os.path.join(subject_folder, "SUBJECT.md")
         with open(md_path, "w", encoding="utf-8") as f:
             f.write(self._render_subject_md(subject, mode=mode))
 
         # Save plain text subject.txt (for easy reading in editor/terminal)
-        txt_path = os.path.join(folder, "subject.txt")
+        txt_path = os.path.join(subject_folder, "subject.txt")
         with open(txt_path, "w", encoding="utf-8") as f:
             f.write(self._render_subject_txt(subject, mode=mode))
 
@@ -297,10 +302,10 @@ class SubjectStore:
         if language and workspace_dir:
             from ..workspace_manager import workspace_manager
             lang = workspace_manager.normalize_language(language)
-            candidates.append(os.path.join(workspace_dir, lang, "Exam", slug, "subject.json"))
-            candidates.append(os.path.join(workspace_dir, lang, "Training", slug, "subject.json"))
+            candidates.append(os.path.join(workspace_dir, lang, "Exam", slug, "subject", "subject.json"))
+            candidates.append(os.path.join(workspace_dir, lang, "Training", slug, "subject", "subject.json"))
 
-        candidates.append(os.path.join(self.challenges_dir, slug, "subject.json"))
+        candidates.append(os.path.join(self.challenges_dir, slug, "subject", "subject.json"))
 
         for json_path in candidates:
             if os.path.exists(json_path):
@@ -323,7 +328,7 @@ class SubjectStore:
                 exam_dir = os.path.join(workspace_dir, lang_entry, "Exam")
                 if os.path.isdir(exam_dir):
                     for ex_slug in os.listdir(exam_dir):
-                        json_path = os.path.join(exam_dir, ex_slug, "subject.json")
+                        json_path = os.path.join(exam_dir, ex_slug, "subject", "subject.json")
                         if os.path.exists(json_path) and ex_slug not in seen_slugs:
                             try:
                                 with open(json_path, "r", encoding="utf-8") as f:
@@ -380,7 +385,7 @@ class SubjectStore:
         lines = [
             f"# 🏋️ {subject.title}",
             "",
-            f"> 📁 **Turn-in Directory (مجلد التمرين على جهازك):** `workspace/{subject.language}/{mode_folder}/{subject.slug}/`  ",
+            f"> 📁 **Turn-in Directory (مجلد التمرين على جهازك):** `workspace/{subject.language}/{mode_folder}/{subject.slug}/rendu/`  ",
             f"> 📄 **Files to Turn In (الملفات المطلوب إنشاؤها فقط):** `{req_files_str}`  ",
             f"> ⚙️ **Allowed Functions (الدوال المسموح بها):** `{allowed_funcs_str}`  ",
             "",
@@ -495,7 +500,7 @@ class SubjectStore:
             f"Mode              : {mode.upper()}",
             f"Difficulty        : {subject.difficulty}",
             f"Time Limit        : {subject.time_limit_minutes} minutes",
-            f"Turn-in Directory : workspace/{subject.language}/{mode_folder}/{subject.slug}/",
+            f"Turn-in Directory : workspace/{subject.language}/{mode_folder}/{subject.slug}/rendu/",
             f"Files to Turn In   : {req_files_str}",
             f"Allowed Functions : {allowed_funcs_str}",
             sep,
@@ -572,7 +577,7 @@ class SubjectStore:
             sep,
             "WORKFLOW INSTRUCTIONS:",
             "  1. Open this exercise folder in your editor (VS Code, Vim, etc.):",
-            f"     workspace/{subject.language}/{mode_folder}/{subject.slug}/",
+            f"     workspace/{subject.language}/{mode_folder}/{subject.slug}/rendu/",
             f"  2. Create the required file(s): {req_files_str}",
             f"  3. Respect Allowed Functions: {allowed_funcs_str}",
             "  4. Write and save your solution code.",

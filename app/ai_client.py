@@ -30,7 +30,7 @@ class AIClient:
             "online": False,
             "controller_ready": False,
             "url": self.base_url,
-            "detail": f"AI-API at {self.base_url} is offline. Ensure AI-API is running or start it with setup.bat."
+            "detail": f"API at {self.base_url} is unreachable. Please verify your connection or API status."
         }
 
     async def send_chat(self, prompt: str) -> str:

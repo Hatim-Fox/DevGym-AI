@@ -11,8 +11,8 @@ from typing import Dict, Any, List, Optional
 from pydantic import BaseModel, Field
 
 LEVEL_TITLES = {
-    0: "Pisciner Novice",
-    5: "Cadet Apprentice",
+    0: "Trainee Novice",
+    5: "Junior Apprentice",
     15: "Junior Developer",
     30: "Autonomous Engineer",
     50: "Advanced Craftsman",
@@ -22,7 +22,7 @@ LEVEL_TITLES = {
 }
 
 def get_level_title(level: int) -> str:
-    current_title = "Pisciner Novice"
+    current_title = "Trainee Novice"
     for threshold, title in sorted(LEVEL_TITLES.items()):
         if level >= threshold:
             current_title = title
@@ -40,6 +40,7 @@ class ExerciseAttempt(BaseModel):
     started_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
     completed_at: Optional[str] = None
     time_limit_minutes: int = 30
+    mode: str = "TRAINING"
     weaknesses_spotted: List[str] = Field(default_factory=list)
 
 
@@ -88,6 +89,7 @@ class StudentProfile(BaseModel):
             level_assigned=self.level,
             attempts=0,
             time_limit_minutes=time_limit_minutes,
+            mode=mode,
             started_at=datetime.utcnow().isoformat()
         )
         self.current_exercise = attempt

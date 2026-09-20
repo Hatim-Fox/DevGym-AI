@@ -51,7 +51,7 @@ def get_curriculum_guidance(language: str, level: int) -> Dict[str, Any]:
         # Tier 0: Ground Zero (Novice Foundations)
         if norm_lang in ("c", "cpp"):
             return {
-                "tier": "Level 00-05: Ground Zero Foundations (Pisciner Novice)",
+                "tier": "Level 00-05: Ground Zero Foundations (Trainee Novice)",
                 "focus": "The absolute simplest building blocks: single character output with write(), printing strings, basic arithmetic, simple conditionals (if/else), checking positive/negative.",
                 "allowed_functions": "ONLY ['write']. STRICTLY FORBIDDEN: malloc, free, dynamic memory, pointer arithmetic, complex algorithms!",
                 "time_limit": 15,
@@ -529,21 +529,30 @@ class SubjectGenerator:
         ai_status = await ai_client.check_status()
         if not ai_status.get("online"):
             raise RuntimeError(
-                "AI-API is offline. Cannot generate challenges without AI. "
-                "Start your AI-API at http://127.0.0.1:5050"
+                "API connection failed. Cannot generate challenges. "
+                "Please check your internet connection or verify your API status."
             )
 
-        raw_response = await ai_client.send_chat(prompt)
-
-        # Parse the AI response into a SubjectSchema
-        subject = self._parse_ai_response(
-            raw_response=raw_response,
-            language=language,
-            track=track,
-            difficulty=difficulty,
-            student_level=student_level,
-            mode=mode
-        )
+        # Call AI-API with retry mechanism for truncated JSON responses
+        max_retries = 3
+        for attempt in range(max_retries):
+            raw_response = await ai_client.send_chat(prompt)
+            
+            try:
+                # Parse the AI response into a SubjectSchema
+                subject = self._parse_ai_response(
+                    raw_response=raw_response,
+                    language=language,
+                    track=track,
+                    difficulty=difficulty,
+                    student_level=student_level,
+                    mode=mode
+                )
+                break  # Success
+            except ValueError as e:
+                if attempt == max_retries - 1:
+                    raise e  # Propagate the error if all retries fail
+                print(f"  \033[93mAI response was truncated or invalid. Retrying ({attempt + 1}/{max_retries})...\033[0m")
 
         # Save to disk in the dedicated folder: workspace/<lang>/<Training|Exam>/<slug>/
         norm_lang = workspace_manager.normalize_language(language)
@@ -917,7 +926,7 @@ Return ONLY the JSON, nothing else. No markdown fences, no explanations."""
                         pass
 
         if not json_data or not isinstance(json_data, dict):
-            raise ValueError(f"AI returned invalid JSON. Could not parse subject from response:\n{raw_response[:300]}")
+            raise ValueError(f"AI returned invalid/truncated JSON (Try increasing max_tokens in your LLM server). Could not parse subject from response:\n{raw_response[:300]}")
 
         # Build TestScenario objects
         test_scenarios = []
@@ -1122,8 +1131,14 @@ Return ONLY the JSON, nothing else. No markdown fences, no explanations."""
                     continue
 
                 if is_function_only:
-                    # Keep it exactly as AI gave it, just ensure no stray '$>' wrappers
-                    clean_str = "\n".join(lines).replace("$>", "").strip()
+                    # Format as: func(args) // output
+                    if len(lines) >= 2:
+                        call = lines[0].replace("$>", "").strip()
+                        out = " ".join(l.replace("$>", "").strip() for l in lines[1:])
+                        clean_str = f"{call} // {out}"
+                    else:
+                        clean_str = lines[0].replace("$>", "").strip()
+                    
                     if clean_str and clean_str not in sanitized:
                         sanitized.append(clean_str)
                 else:
@@ -1173,7 +1188,7 @@ Return ONLY the JSON, nothing else. No markdown fences, no explanations."""
 
                 if is_function_only:
                     arg_str = input_val if input_val and input_val != "NULL" else ""
-                    ex_block = f'Function_Call({arg_str})\n{output_val}' if output_val else f'Function_Call({arg_str})'
+                    ex_block = f'Function_Call({arg_str}) // {output_val}' if output_val else f'Function_Call({arg_str})'
                 else:
                     if input_val and input_val != "NULL" and input_val != "''":
                         arg_str = f'"{input_val}"'
@@ -1191,7 +1206,7 @@ Return ONLY the JSON, nothing else. No markdown fences, no explanations."""
 
         # Final default fallback if empty
         if not sanitized:
-            sanitized = ["Function_Call(args)\noutput"] if is_function_only else [f"{cmd_prefix}\n$>"]
+            sanitized = ["Function_Call(args) // output"] if is_function_only else [f"{cmd_prefix}\n$>"]
 
         return sanitized
 
