@@ -109,6 +109,7 @@ class SubjectSchema(BaseModel):
     constraints: List[str] = Field(default_factory=list)     # Limitations (allowed functions, etc.)
     starter_code: str = ""             # Skeleton code the student starts with
     expected_behavior: str = ""        # Detailed description of correct behavior (for AI correction)
+    schema_sql: str = ""               # SQL schema and setup data for database exercises
     test_scenarios: List[TestScenario] = Field(default_factory=list)  # Test cases (for AI correction)
     hints: List[str] = Field(default_factory=list)  # Optional progressive hints
     created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
@@ -243,6 +244,27 @@ AVAILABLE_TRACKS = {
             "Data manipulation (INSERT, UPDATE, DELETE)", "Schema design & constraints (PK, FK)",
             "Indexes & query performance", "Transactions & ACID guarantees",
             "Views & stored procedures"
+        ]
+    },
+    "java_core": {
+        "label": "Java / Object-Oriented",
+        "icon": "☕",
+        "languages": ["java"],
+        "topics": [
+            "OOP principles", "Classes & interfaces", "Exception handling",
+            "Collections framework", "Streams API", "Multithreading",
+            "Generics", "File I/O", "JDBC", "Design patterns"
+        ]
+    },
+    "algorithmique": {
+        "label": "Algorithmique / Logic",
+        "icon": "🧠",
+        "languages": ["algo"],
+        "topics": [
+            "Variables & types", "Conditions", "Loops",
+            "Functions", "Arrays & matrices", "Sorting",
+            "Searching", "Recursion", "Complexity (Big O)",
+            "Data structures logic"
         ]
     }
 }
@@ -417,6 +439,14 @@ class SubjectStore:
                 "",
             ])
 
+        if subject.schema_sql:
+            lines.extend([
+                "## 🛠️ Setup Environment / Schema",
+                "",
+                clean_escape_sequences_in_text(subject.schema_sql).strip(),
+                ""
+            ])
+
         if subject.requirements:
             lines.extend([
                 "## ✅ Requirements",
@@ -513,13 +543,24 @@ class SubjectStore:
 
         if subject.examples:
             lines.extend([
-                "EXAMPLES",
+                "▶ EXAMPLES",
                 sub_sep,
             ])
             for ex in subject.examples:
-                lines.append(ex.strip())
+                lines.append(f"  {ex.strip()}")
                 lines.append("")
             lines.append("")
+
+        if subject.schema_sql:
+            formatted_sql = clean_escape_sequences_in_text(subject.schema_sql).strip()
+            indented_schema = "\n".join("  " + line for line in formatted_sql.split("\n"))
+            lines.extend([
+                "▶ SETUP ENVIRONMENT / SCHEMA",
+                sub_sep,
+                indented_schema,
+                "",
+                ""
+            ])
 
         if subject.requirements:
             lines.extend([

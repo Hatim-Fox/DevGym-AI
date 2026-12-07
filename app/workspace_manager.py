@@ -59,6 +59,10 @@ class WorkspaceManager:
             return "web"
         elif l in ["cpp", "c++"]:
             return "cpp"
+        elif l in ["java"]:
+            return "java"
+        elif l in ["algo", "algorithmique"]:
+            return "algo"
         return l
 
     def get_language_dir(self, lang: str) -> str:
@@ -308,7 +312,8 @@ class WorkspaceManager:
         ext_lang_map = {
             ".c": "c", ".h": "c", ".cpp": "cpp", ".py": "python",
             ".js": "javascript", ".ts": "typescript", ".html": "html",
-            ".css": "css", ".md": "markdown"
+            ".css": "css", ".md": "markdown", ".java": "java",
+            ".algo": "algo", ".txt": "algo"
         }
 
         for root, _, filenames in os.walk(self.workspace_dir):

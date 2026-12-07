@@ -84,6 +84,7 @@ from app.exam.subject_generator import subject_generator, EXT_MAP
 from app.exam.moulinette import moulinette
 from app.ai_client import ai_client
 from app.database import init_db
+from app.local_service import LocalServiceManager
 from app.learning.student_profile import (
     ProfileManager, StudentProfile, get_level_title
 )
@@ -159,7 +160,9 @@ class DevGymCLI:
         langs = [
             ("c",          "C",             "Systems Programming, Pointers, Memory"),
             ("cpp",        "C++",           "Modern C++17/20, Smart Pointers, STL, RAII"),
+            ("java",       "Java",          "Object-Oriented, Classes, JVM, Enterprise"),
             ("python",     "Python",        "Algorithms, Problem Solving, Clean Code"),
+            ("algo",       "Algorithmique", "Logic, Data Structures, Complexity, Math"),
             ("javascript", "JavaScript",    "Async, Closures, Event Loop, Modern ES6+"),
             ("typescript", "TypeScript",    "Static Types, Interfaces, Generics, OOP"),
             ("php",        "PHP",           "Modern PHP 8+, Arrays, OOP, Backend APIs"),
@@ -292,13 +295,22 @@ class DevGymCLI:
         while True:
             # Generate new exercise if none active
             if not self.current_exercise:
-                ready = input(f"\n{BY}Ready for the next exercise? [Y/n]: {RST}").strip().lower()
-                if ready in ("n", "no"):
+                print(f"\n{BY}Ready for the next exercise?{RST}")
+                print(f"{GRAY}Type a focus area (e.g., 'loops', 'arrays') or press Enter to let AI choose.{RST}")
+                user_focus = input(f"{BY}Focus [or 'n' to exit]: {RST}").strip()
+                
+                if user_focus.lower() in ("n", "no", "exit", "quit"):
                     break
+                
+                focus_area = user_focus if user_focus else None
+
                 print(f"\n{BC}⚡ AI is generating an exercise for Level {self.profile.level:02d}...{RST}")
-                print(f"{GRAY}Analyzing your weaknesses and adapting difficulty...{RST}\n")
+                if focus_area:
+                    print(f"{GRAY}Focusing on: {focus_area}...{RST}\n")
+                else:
+                    print(f"{GRAY}Analyzing your weaknesses and adapting difficulty...{RST}\n")
                 try:
-                    self.current_exercise = await self._generate_adaptive_exercise()
+                    self.current_exercise = await self._generate_adaptive_exercise(focus_area)
                     self.unlocked_hints_count = 0
                     exercises_this_session += 1
                 except Exception as e:
@@ -319,11 +331,11 @@ class DevGymCLI:
         elapsed = int(time.time() - session_start)
         self._print_session_summary(exercises_this_session, elapsed)
 
-    async def _generate_adaptive_exercise(self) -> SubjectSchema:
+    async def _generate_adaptive_exercise(self, focus_area: Optional[str] = None) -> SubjectSchema:
         """Generate an exercise adapted to current student level and weaknesses."""
         # Build topic hint from weaknesses
-        topic = None
-        if self.profile.weaknesses and self.profile.exercises_failed > 0:
+        topic = focus_area
+        if not topic and self.profile.weaknesses and self.profile.exercises_failed > 0:
             # Focus on recent weakness for reinforcement
             topic = self.profile.weaknesses[-1]
             # Strip "difficulty at level X" meta-tags — extract real concept if present
@@ -455,6 +467,9 @@ class DevGymCLI:
             elif cmd in ("open", "code"):
                 self._do_open_folder()
 
+            elif cmd in ("files", "paths", "links"):
+                self._do_show_paths()
+
             elif cmd == "hint":
                 self._do_show_hint()
 
@@ -462,7 +477,7 @@ class DevGymCLI:
                 print(f"\n  {BC}gradme{RST} — Submit for grading  |  {BC}status{RST} — Current info")
                 print(f"  {BC}hint{RST}   — Reveal hint         |  {BC}read{RST}   — View subject.txt")
                 print(f"  {BC}open{RST}   — Open folder         |  {BC}skip{RST}   — Skip exercise")
-                print(f"  {BC}finish{RST} — End session\n")
+                print(f"  {BC}files{RST}  — Show file paths     |  {BC}finish{RST} — End session\n")
 
             elif cmd:
                 print(f"{GRAY}Unknown command. Type {BC}help{GRAY} for available commands.{RST}")
@@ -738,6 +753,24 @@ class DevGymCLI:
         res = workspace_manager.open_editor(target)
         print(f"{BG_}✔ {res.get('message', 'Opened folder')}{RST}")
 
+    def _do_show_paths(self):
+        """Show absolute paths for all files required for submission."""
+        if not self.current_exercise:
+            print(f"{RED}No active exercise.{RST}")
+            return
+
+        folder = workspace_manager.get_exercise_dir(self.lang, self.current_exercise.slug)
+        rendu_folder = os.path.join(folder, "rendu")
+        req_files = self.current_exercise.required_files or [f"solution.{EXT_MAP.get(workspace_manager.normalize_language(self.lang), self.lang)}"]
+        
+        print(f"\n{BC}══════════════════════════════════════════════════════════════════════{RST}")
+        print(f"  {BW}📁 REQUIRED FILES FOR SUBMISSION{RST}")
+        print(f"{BC}══════════════════════════════════════════════════════════════════════{RST}")
+        for req in req_files:
+            abs_path = os.path.abspath(os.path.join(rendu_folder, req))
+            print(f"  {GREEN}{abs_path}{RST}")
+        print(f"{BC}══════════════════════════════════════════════════════════════════════{RST}\n")
+
     def _print_session_summary(self, count: int, elapsed_secs: int):
         """Print training session summary on finish."""
         mins = elapsed_secs // 60
@@ -919,6 +952,8 @@ class DevGymCLI:
                     self._do_read_subject()
                 elif cmd in ("open", "code"):
                     self._do_open_folder()
+                elif cmd in ("files", "paths", "links"):
+                    self._do_show_paths()
                 elif cmd == "skip":
                     confirm = input(f"{YELLOW}Skip exercise {ex_num}? Counts as failure. [y/N]: {RST}").strip().lower()
                     if confirm in ("y", "yes"):
@@ -1149,6 +1184,8 @@ class DevGymCLI:
 # ═══════════════════════════════════════════════════════════════
 
 def main():
+    local_service = LocalServiceManager()
+    local_service.start()
     try:
         cli = DevGymCLI()
         asyncio.run(cli.run())
@@ -1164,6 +1201,8 @@ def main():
         except Exception:
             pass
         sys.exit(1)
+    finally:
+        local_service.stop()
 
 
 if __name__ == "__main__":

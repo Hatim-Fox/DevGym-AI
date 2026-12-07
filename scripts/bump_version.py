@@ -1,7 +1,7 @@
 import os
 import re
 
-CONFIG_PATH = os.path.join(os.path.dirname(__file__), "..", "backend", "app", "config.py")
+CONFIG_PATH = os.path.join(os.path.dirname(__file__), "..", "app", "config.py")
 
 def bump_version():
     if not os.path.exists(CONFIG_PATH):

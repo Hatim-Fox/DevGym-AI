@@ -32,7 +32,7 @@ EXT_MAP = {
     "c": "c", "cpp": "cpp", "python": "py", "javascript": "js",
     "typescript": "ts", "html": "html", "css": "css", "web": "html",
     "php": "php", "laravel": "php", "jquery": "js", "react": "jsx",
-    "mysql": "sql"
+    "mysql": "sql", "java": "java", "algo": "algo"
 }
 
 
@@ -117,7 +117,7 @@ def get_curriculum_guidance(language: str, level: int) -> Dict[str, Any]:
             return {
                 "tier": "Level 00-05: Ground Zero Foundations (SQL Novice)",
                 "focus": "Fundamental SELECT queries: SELECT columns FROM table, basic WHERE equality and comparison (=, !=, >, <), ORDER BY, LIMIT.",
-                "allowed_functions": "Standard SELECT queries only. STRICTLY FORBIDDEN: JOINs, GROUP BY, subqueries, CTEs, transactions!",
+                "allowed_functions": "Standard SELECT queries (WHERE, ORDER BY, LIMIT) only.",
                 "time_limit": 15,
                 "archetypes": "Selecting all rows from a table, filtering rows by category or age, sorting results by name, limiting top 5 records."
             }
@@ -503,22 +503,12 @@ class SubjectGenerator:
         # Obtain curriculum guidance for student level
         curriculum = get_curriculum_guidance(language, student_level)
 
-        # Build topic context
-        if topic:
-            topic_context = f"Target Topic / Weakness: {topic} (STRICTLY calibrated to {curriculum['tier']})"
-        else:
-            topic_context = (
-                f"Pedagogical Tier: {curriculum['tier']}\n"
-                f"- Concept Focus: {curriculum['focus']}\n"
-                f"- Challenge Archetypes: {curriculum['archetypes']}"
-            )
-
         # Build the generation prompt
         prompt = self._build_generation_prompt(
             language=language,
             difficulty=difficulty,
             track=track,
-            topic_context=topic_context,
+            topic=topic,
             student_context=student_context,
             mode=mode,
             student_level=student_level,
@@ -581,7 +571,7 @@ class SubjectGenerator:
         language: str,
         difficulty: str,
         track: str,
-        topic_context: str,
+        topic: Optional[str] = None,
         student_context: Optional[str] = None,
         mode: str = "training",
         student_level: int = 0,
@@ -599,6 +589,15 @@ class SubjectGenerator:
         time_limit_val = curriculum.get("time_limit", 15 if student_level <= 5 else 30 if student_level <= 15 else 45)
 
         ext = EXT_MAP.get(norm_lang, norm_lang)
+
+        schema_instruction = (
+            "12. SETUP ENVIRONMENT / STARTER DATA (IF APPLICABLE):\n"
+            "   - RULE A (Needs Existing Environment): If the student's task is to manipulate existing data or structures (e.g., writing SQL SELECTs, writing CSS for an HTML page, parsing a JSON file), you MUST provide the FULL raw setup code (e.g., raw SQL CREATE/INSERT, raw HTML, raw JSON) inside standard markdown code blocks so they can set up their local environment.\n"
+            "   - RULE B (Building the Environment): If the task is to build the structure itself (e.g., writing CREATE TABLE, building an HTML layout from scratch), DO NOT give the raw code. Instead, you MUST provide a detailed visual representation to guide them. You can use as many plain Markdown tables or plain text ASCII diagrams as you need. For example, in SQL exercises with multiple tables, provide a separate detailed Markdown table for EACH database table showing its specific columns, data types, and constraints. DO NOT summarize everything into a single tiny table. Be exhaustive and clear. DO NOT use Mermaid diagrams. IF USING MARKDOWN TABLES, YOU MUST PAD THE COLUMNS WITH SPACES SO THE PIPES '|' ALIGN PERFECTLY VERTICALLY.\n"
+            "   - RULE C (Not Needed): If the exercise is a standalone function (e.g., C algorithms) or doesn't need starter data, leave 'schema_sql' COMPLETELY EMPTY. Do not write filler text."
+        )
+        json_schema_field = '  "schema_sql": "```sql\\nraw code here\\n``` OR visual markdown tables OR empty string (NO MERMAID)",'
+
         if norm_lang == "web":
             req_files_sample = '["index.html", "style.css"]'
         elif norm_lang in ("c", "cpp"):
@@ -676,15 +675,15 @@ class SubjectGenerator:
             strict_level_rule = (
                 f"MYSQL PEDAGOGICAL BOUNDARY ({tier_title}):\n"
                 f"- Concept Focus: {tier_focus}\n"
-                f"- For Level 00-05: Basic SELECT queries with simple WHERE/LIMIT only. No JOINs or subqueries!"
+                f"- For Level 00-05: Basic SELECT queries with simple WHERE/LIMIT only. Keep it simple and encouraging!"
             )
         else:
             sample_allowed = '["All"]'
             strict_level_rule = f"Pedagogical boundary: Strictly calibrate the challenge complexity to {tier_title}."
 
-        if student_level <= 15:
+        if student_level <= 15 and norm_lang != "mysql":
             strict_level_rule += (
-                "\n\nFUNCTION-ONLY EXERCISES (MANDATORY FOR LEVEL 00-15 — ALL LANGUAGES):\n"
+                "\n\nFUNCTION-ONLY EXERCISES (MANDATORY FOR LEVEL 00-15 — ALL LANGUAGES EXCEPT SQL):\n"
                 "- The student must write a STANDALONE FUNCTION, NOT a complete program.\n"
                 "- STRICTLY FORBIDDEN at this level: command-line argument parsing (argc/argv, sys.argv, process.argv, etc.), CLI input handling, program entry-point logic.\n"
                 "- The exercise MUST specify the exact function signature/prototype the student needs to implement.\n"
@@ -781,6 +780,24 @@ PEDAGOGICAL CALIBRATION INSTRUCTIONS:
 - In Exam Mode: Provide a strict, unsparing evaluation of competence at this level.
 """
 
+        if topic:
+            topic_context = f"**USER EXPLICIT REQUEST / TOPIC**: {topic}"
+            curriculum_section = (
+                f"**CRITICAL OVERRIDE - USER CUSTOM TOPIC:**\n"
+                f"The user has explicitly requested to practice '{topic}'.\n"
+                f"You MUST design the challenge entirely around this exact topic/concept. This completely OVERRIDES the default 'Concept Focus', 'Archetypes', and strict pedagogical rules of their current level.\n"
+                f"Adapt the *complexity* of '{topic}' to be suitable for {tier_title} if possible, but if '{topic}' inherently requires syntax/functions outside the normally allowed bounds ({tier_allowed}), you MUST allow them."
+            )
+        else:
+            topic_context = f"Pedagogical Tier: {tier_title}"
+            curriculum_section = (
+                f"**Curriculum & Pedagogical Rules (MANDATORY TO RESPECT):**\n"
+                f"{strict_level_rule}\n"
+                f"- Concept Focus: {tier_focus}\n"
+                f"- Allowed Functions / API: {tier_allowed}\n"
+                f"- Archetypes: {tier_archetypes}"
+            )
+
         return f"""You are the DevGym AI Challenge Architect.
 Generate a COMPLETE coding challenge for a developer training gym.
 {student_section}
@@ -793,11 +810,7 @@ Generate a COMPLETE coding challenge for a developer training gym.
 - Student Level: {student_level:02d}/99 ({tier_title})
 - {topic_context}
 
-**Curriculum & Pedagogical Rules (MANDATORY TO RESPECT):**
-{strict_level_rule}
-- Concept Focus: {tier_focus}
-- Allowed Functions / API: {tier_allowed}
-- Archetypes: {tier_archetypes}
+{curriculum_section}
 
 {mode_rules}
 
@@ -818,6 +831,7 @@ Generate a COMPLETE coding challenge for a developer training gym.
    - Each requirement in "requirements" MUST be a single clean sentence on one line.
 11. REQUIRED FILES:
    - Provide realistic, specific file names for the exercise (e.g. ft_is_negative.c, calculator.py, index.html) in the "required_files" list. Do NOT use generic names like "solution.c".
+{schema_instruction}
 
 **Return ONLY valid JSON in this exact structure:**
 {{
@@ -841,6 +855,7 @@ Generate a COMPLETE coding challenge for a developer training gym.
   ],
   "starter_code": "// The skeleton code the student starts with\\n...",
   "expected_behavior": "Detailed description of what a correct implementation must do. Include how it handles edge cases, expected return values for specific inputs, and performance expectations. This is the grading rubric.",
+{json_schema_field}
   "test_scenarios": [
     {{
       "id": 1,
@@ -1005,7 +1020,7 @@ Return ONLY the JSON, nothing else. No markdown fences, no explanations."""
         raw_desc = json_data.get("description", "")
         reqs = json_data.get("requirements", [])
         combined_text = (raw_desc + " " + " ".join(reqs)).lower()
-        is_function_only = (
+        is_function_only = norm_lang != "mysql" and (
             student_level <= 15 or
             "create a function" in combined_text or
             "write a function" in combined_text or
@@ -1069,6 +1084,7 @@ Return ONLY the JSON, nothing else. No markdown fences, no explanations."""
             constraints=clean_cons,
             starter_code=json_data.get("starter_code", ""),
             expected_behavior=clean_expected,
+            schema_sql=json_data.get("schema_sql", ""),
             test_scenarios=test_scenarios,
             hints=hints,
             ai_generated=True
