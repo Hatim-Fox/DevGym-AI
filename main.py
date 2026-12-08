@@ -83,6 +83,7 @@ from app.exam.subjects_catalog import SubjectStore, SubjectSchema
 from app.exam.subject_generator import subject_generator, EXT_MAP
 from app.exam.moulinette import moulinette
 from app.ai_client import ai_client
+from app.ai_config import AIConfig, PROVIDER_GEMINI, PROVIDER_LOCAL, PROVIDER_OPENAI
 from app.database import init_db
 from app.local_service import LocalServiceManager
 from app.learning.student_profile import (
@@ -215,8 +216,90 @@ class DevGymCLI:
         subs = self.store.list_by_language(self.lang, workspace_manager.workspace_dir)
         self.current_exercise = subs[0] if subs else None
 
+    # ── AI Configuration ────────────────────────────────────────
+    async def configure_ai(self, first_run: bool = False):
+        while True:
+            cls()
+            self.banner()
+            cfg = AIConfig.load()
+            print(f"{GRAY}──────────────────────────────────────────────────────────────────────{RST}")
+            if first_run:
+                print(f"  {BY}⚡ AI Setup Required{RST}")
+                print(f"  {GRAY}No local AI service was detected. Choose how to connect DevGym AI:{RST}")
+            else:
+                print(f"  {BC}⚙️  AI Provider Settings{RST}  {GRAY}(Current: {cfg.display_name()}){RST}")
+            print(f"{GRAY}──────────────────────────────────────────────────────────────────────{RST}\n")
+
+            print(f"  {BC}[1]{RST} {BW}Local AI{RST}  {GRAY}(LM Studio / Ollama / Local API){RST}")
+            print(f"  {BC}[2]{RST} {BW}OpenAI / Groq / Compatible API{RST}")
+            print(f"  {BC}[3]{RST} {BW}Google Gemini API{RST}")
+            cancel_lbl = "Skip for now" if first_run else "Back"
+            print(f"  {BR}[0]{RST} {WHITE}{cancel_lbl}{RST}\n")
+
+            choice = input(f"{BY}Select AI Provider [1-3 / 0]: {RST}").strip()
+            if choice == "0":
+                return
+
+            new_cfg = AIConfig()
+            if choice == "1":
+                new_cfg.provider_type = PROVIDER_LOCAL
+                default_url = cfg.base_url if cfg.provider_type == PROVIDER_LOCAL and cfg.base_url else "http://127.0.0.1:1234"
+                url = input(f"  {BW}Base URL{RST} [{default_url}]: ").strip()
+                new_cfg.base_url = url or default_url
+                model = input(f"  {BW}Model (optional){RST} [{cfg.model or 'local-model'}]: ").strip()
+                new_cfg.model = model or (cfg.model if cfg.provider_type == PROVIDER_LOCAL else "")
+            elif choice == "2":
+                new_cfg.provider_type = PROVIDER_OPENAI
+                default_url = cfg.base_url if cfg.provider_type == PROVIDER_OPENAI and cfg.base_url else "https://api.openai.com"
+                url = input(f"  {BW}Base URL{RST} [{default_url}]: ").strip()
+                new_cfg.base_url = url or default_url
+                key = input(f"  {BW}API Key{RST}: ").strip()
+                if not key:
+                    input(f"\n{RED}API Key is required. Press Enter...{RST}")
+                    continue
+                new_cfg.api_key = key
+                default_model = cfg.model if cfg.provider_type == PROVIDER_OPENAI and cfg.model else "gpt-4o-mini"
+                model = input(f"  {BW}Model{RST} [{default_model}]: ").strip()
+                new_cfg.model = model or default_model
+            elif choice == "3":
+                new_cfg.provider_type = PROVIDER_GEMINI
+                key = input(f"  {BW}Gemini API Key{RST}: ").strip()
+                if not key:
+                    input(f"\n{RED}API Key is required. Press Enter...{RST}")
+                    continue
+                new_cfg.api_key = key
+                default_model = cfg.model if cfg.provider_type == PROVIDER_GEMINI and cfg.model else "gemini-1.5-flash"
+                model = input(f"  {BW}Model{RST} [{default_model}]: ").strip()
+                new_cfg.model = model or default_model
+            else:
+                input(f"\n{RED}Invalid option. Press Enter...{RST}")
+                continue
+
+            print(f"\n{GRAY}Testing connection...{RST}")
+            ok, msg = await ai_client.test_connection(new_cfg)
+            if ok:
+                new_cfg.save()
+                ai_client.reload_config()
+                print(f"{BG_}✔ {msg}{RST}")
+                input(f"\n{GRAY}Settings saved! Press Enter to continue...{RST}")
+                return
+            else:
+                print(f"{BR}✘ {msg}{RST}")
+                save_anyway = input(f"{BY}Save anyway? [y/N]: {RST}").strip().lower()
+                if save_anyway == "y":
+                    new_cfg.save()
+                    ai_client.reload_config()
+                    return
+
     # ── Main menu ───────────────────────────────────────────────
     async def run(self):
+        has_bundled_sidecar = LocalServiceManager.find_executable() is not None
+        port_already_up = LocalServiceManager._is_port_open(
+            LocalServiceManager.DEFAULT_HOST, LocalServiceManager.DEFAULT_PORT
+        )
+        if not has_bundled_sidecar and not port_already_up and not AIConfig.exists():
+            await self.configure_ai(first_run=True)
+
         self.pick_language()
 
         while True:
@@ -239,6 +322,7 @@ class DevGymCLI:
             print(f"  {BC}[1]{RST} {BW}🏋️  Start Training{RST}   {GRAY}(Adaptive AI loop — level up!){RST}")
             print(f"  {BC}[2]{RST} {BW}⏱️  Start Exam{RST}       {GRAY}(Timed strict test){RST}")
             print(f"  {BC}[3]{RST} {BW}🌐  Change Language{RST}")
+            print(f"  {BC}[4]{RST} {BW}⚙️  AI Settings{RST}")
             print(f"  {BR}[0]{RST} {BW}❌  Exit{RST}\n")
 
             c = input(f"{BY}DevGym [{self.lang}] > {RST}").strip()
@@ -248,6 +332,8 @@ class DevGymCLI:
                 await self.exam_session()
             elif c == "3":
                 self.pick_language()
+            elif c == "4":
+                await self.configure_ai(first_run=False)
             elif c == "0":
                 print(f"\n{BG_}Session saved. Keep coding!{RST}\n")
                 break
